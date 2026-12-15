@@ -11,3 +11,13 @@ tests/fixtures/
 .env
 .env.*
 node_modules/
+
+# T05 Playwright temporary files
+test-results/
+playwright-report/
+blob-report/
+
+# T05 Playwright temporary files
+test-results/
+playwright-report/
+blob-report/
