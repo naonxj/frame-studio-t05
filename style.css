@@ -211,6 +211,18 @@ footer {
     }
 }
 
+.history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.history-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 /* Card 2 - Ratio and download */
 
 .ratio-toolbar {
@@ -228,7 +240,8 @@ footer {
 }
 
 .ratio-btn,
-.download-btn {
+.download-btn,
+.history-actions button {
     padding: 10px 16px;
     border: 1px solid #42465a;
     border-radius: 8px;
@@ -238,7 +251,8 @@ footer {
     cursor: pointer;
 }
 
-.ratio-btn:hover {
+.ratio-btn:hover,
+.history-actions button:not(:disabled):hover {
     border-color: #818cf8;
 }
 

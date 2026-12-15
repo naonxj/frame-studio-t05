@@ -366,15 +366,85 @@ function updateText() {
     render();
 }
 
-[
-    "textInput",
-    "fontSize",
-    "textColor",
-    "posX",
-    "posY"
-].forEach(id => {
+const undoHistory = [];
+const redoHistory = [];
+const undoButton = $("undoBtn");
+const redoButton = $("redoBtn");
+let committedText = captureTextSettings();
+
+function captureTextSettings() {
+    return {
+        text: state.text,
+        fontSize: state.fontSize,
+        color: state.color
+    };
+}
+
+function hasPendingTextEdit() {
+    return state.text !== committedText.text ||
+        state.fontSize !== committedText.fontSize ||
+        state.color !== committedText.color;
+}
+
+function updateHistoryButtons() {
+    const pending = hasPendingTextEdit();
+    undoButton.disabled = undoHistory.length === 0 && !pending;
+    redoButton.disabled = redoHistory.length === 0 || pending;
+}
+
+function commitTextEdit() {
+    if (!hasPendingTextEdit()) return;
+
+    undoHistory.push(committedText);
+    committedText = captureTextSettings();
+    redoHistory.length = 0;
+    updateHistoryButtons();
+}
+
+function moveTextEdit(from, to) {
+    commitTextEdit();
+
+    if (from.length === 0) return;
+
+    to.push(committedText);
+    committedText = from.pop();
+
+    $("textInput").value = committedText.text;
+    $("fontSize").value = committedText.fontSize;
+    $("textColor").value = committedText.color;
+    updateText();
+    updateHistoryButtons();
+}
+
+function resetTextHistory() {
+    undoHistory.length = 0;
+    redoHistory.length = 0;
+    committedText = captureTextSettings();
+    updateHistoryButtons();
+}
+
+["textInput", "fontSize", "textColor"].forEach(id => {
+    const control = $(id);
+    control.addEventListener("input", () => {
+        updateText();
+        updateHistoryButtons();
+    });
+    control.addEventListener("change", commitTextEdit);
+});
+
+["posX", "posY"].forEach(id => {
     $(id).addEventListener("input", updateText);
 });
+
+undoButton.addEventListener("click", () => {
+    moveTextEdit(undoHistory, redoHistory);
+});
+
+redoButton.addEventListener("click", () => {
+    moveTextEdit(redoHistory, undoHistory);
+});
+
+updateHistoryButtons();
 
 render();
 
@@ -606,6 +676,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         setRatio(item.ratio);
+        resetTextHistory();
         nameInput.value = item.name;
 
         render();
