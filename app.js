@@ -10,7 +10,8 @@ const state = {
     fontSize: 72,
     color: "#ffffff",
     x: 50,
-    y: 80
+    y: 80,
+    ratio: "1:1"
 };
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -352,102 +353,6 @@ $("imageInput").addEventListener("change", async event => {
     event.target.value = "";
 });
 
-function updateText() {
-    state.text = $("textInput").value;
-    state.fontSize = Number($("fontSize").value);
-    state.color = $("textColor").value;
-    state.x = Number($("posX").value);
-    state.y = Number($("posY").value);
-
-    $("sizeValue").textContent = state.fontSize;
-    $("xValue").textContent = state.x;
-    $("yValue").textContent = state.y;
-
-    render();
-}
-
-const undoHistory = [];
-const redoHistory = [];
-const undoButton = $("undoBtn");
-const redoButton = $("redoBtn");
-let committedText = captureTextSettings();
-
-function captureTextSettings() {
-    return {
-        text: state.text,
-        fontSize: state.fontSize,
-        color: state.color
-    };
-}
-
-function hasPendingTextEdit() {
-    return state.text !== committedText.text ||
-        state.fontSize !== committedText.fontSize ||
-        state.color !== committedText.color;
-}
-
-function updateHistoryButtons() {
-    const pending = hasPendingTextEdit();
-    undoButton.disabled = undoHistory.length === 0 && !pending;
-    redoButton.disabled = redoHistory.length === 0 || pending;
-}
-
-function commitTextEdit() {
-    if (!hasPendingTextEdit()) return;
-
-    undoHistory.push(committedText);
-    committedText = captureTextSettings();
-    redoHistory.length = 0;
-    updateHistoryButtons();
-}
-
-function moveTextEdit(from, to) {
-    commitTextEdit();
-
-    if (from.length === 0) return;
-
-    to.push(committedText);
-    committedText = from.pop();
-
-    $("textInput").value = committedText.text;
-    $("fontSize").value = committedText.fontSize;
-    $("textColor").value = committedText.color;
-    updateText();
-    updateHistoryButtons();
-}
-
-function resetTextHistory() {
-    undoHistory.length = 0;
-    redoHistory.length = 0;
-    committedText = captureTextSettings();
-    updateHistoryButtons();
-}
-
-["textInput", "fontSize", "textColor"].forEach(id => {
-    const control = $(id);
-    control.addEventListener("input", () => {
-        updateText();
-        updateHistoryButtons();
-    });
-    control.addEventListener("change", commitTextEdit);
-});
-
-["posX", "posY"].forEach(id => {
-    $(id).addEventListener("input", updateText);
-});
-
-undoButton.addEventListener("click", () => {
-    moveTextEdit(undoHistory, redoHistory);
-});
-
-redoButton.addEventListener("click", () => {
-    moveTextEdit(redoHistory, undoHistory);
-});
-
-updateHistoryButtons();
-
-render();
-
 // Card 2 - Aspect ratio and PNG export
 
 const RATIOS = {
@@ -455,8 +360,6 @@ const RATIOS = {
     "4:5": { width: 1080, height: 1350 },
     "9:16": { width: 1080, height: 1920 }
 };
-
-state.ratio = "1:1";
 
 function setRatio(ratio) {
     if (!Object.hasOwn(RATIOS, ratio)) return;
@@ -484,10 +387,121 @@ function setRatio(ratio) {
     $("downloadStatus").textContent = "";
 }
 
+function updateText() {
+    state.text = $("textInput").value;
+    state.fontSize = Number($("fontSize").value);
+    state.color = $("textColor").value;
+    state.x = Number($("posX").value);
+    state.y = Number($("posY").value);
+
+    $("sizeValue").textContent = state.fontSize;
+    $("xValue").textContent = state.x;
+    $("yValue").textContent = state.y;
+
+    render();
+}
+
+const MAX_HISTORY = 20;
+const undoHistory = [];
+const redoHistory = [];
+const undoButton = $("undoBtn");
+const redoButton = $("redoBtn");
+let committedEdit = captureEditSettings();
+
+function captureEditSettings() {
+    return {
+        text: state.text,
+        fontSize: state.fontSize,
+        color: state.color,
+        x: state.x,
+        y: state.y,
+        ratio: state.ratio
+    };
+}
+
+function hasPendingEdit() {
+    return state.text !== committedEdit.text ||
+        state.fontSize !== committedEdit.fontSize ||
+        state.color !== committedEdit.color ||
+        state.x !== committedEdit.x ||
+        state.y !== committedEdit.y ||
+        state.ratio !== committedEdit.ratio;
+}
+
+function pushHistoryLimited(stack, snapshot) {
+    stack.push(snapshot);
+    if (stack.length > MAX_HISTORY) {
+        stack.shift();
+    }
+}
+
+function updateHistoryButtons() {
+    const pending = hasPendingEdit();
+    undoButton.disabled = undoHistory.length === 0 && !pending;
+    redoButton.disabled = redoHistory.length === 0 || pending;
+}
+
+function commitEdit() {
+    if (!hasPendingEdit()) return;
+
+    pushHistoryLimited(undoHistory, committedEdit);
+    committedEdit = captureEditSettings();
+    redoHistory.length = 0;
+    updateHistoryButtons();
+}
+
+function moveEditHistory(from, to) {
+    commitEdit();
+
+    if (from.length === 0) return;
+
+    pushHistoryLimited(to, committedEdit);
+    committedEdit = from.pop();
+
+    $("textInput").value = committedEdit.text;
+    $("fontSize").value = committedEdit.fontSize;
+    $("textColor").value = committedEdit.color;
+    $("posX").value = committedEdit.x;
+    $("posY").value = committedEdit.y;
+
+    updateText();
+    setRatio(committedEdit.ratio);
+    updateHistoryButtons();
+}
+
+function resetEditHistory() {
+    undoHistory.length = 0;
+    redoHistory.length = 0;
+    committedEdit = captureEditSettings();
+    updateHistoryButtons();
+}
+
+["textInput", "fontSize", "textColor", "posX", "posY"].forEach(id => {
+    const control = $(id);
+    control.addEventListener("input", () => {
+        updateText();
+        updateHistoryButtons();
+    });
+    control.addEventListener("change", commitEdit);
+});
+
+undoButton.addEventListener("click", () => {
+    moveEditHistory(undoHistory, redoHistory);
+});
+
+redoButton.addEventListener("click", () => {
+    moveEditHistory(redoHistory, undoHistory);
+});
+
+updateHistoryButtons();
+
+render();
+
 document.querySelectorAll(".ratio-btn")
     .forEach(button => {
         button.addEventListener("click", () => {
             setRatio(button.dataset.ratio);
+            commitEdit();
         });
     });
 
@@ -676,7 +690,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         setRatio(item.ratio);
-        resetTextHistory();
+        resetEditHistory();
         nameInput.value = item.name;
 
         render();
@@ -1007,4 +1021,3 @@ document.addEventListener("DOMContentLoaded", () => {
         .getElementById("saveTemplateBtn")
         .addEventListener("click", createTemplate);
 });
-
